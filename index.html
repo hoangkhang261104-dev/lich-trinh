@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lịch Trình Ngày</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6fed">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lịch Trình">
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#1d1d1f;--muted:#6b6b70;--line:#e4e2dd;--accent:#2f6fed;--ok:#1f9d55;
+--c-work:#2f6fed;--c-learn:#8a4de8;--c-english:#e0861a;--c-gym:#d64545;--c-life:#5a8f7b;--c-rest:#8a8a8f;--c-free:#b5a642}
+@media (prefers-color-scheme:dark){:root{--bg:#15161a;--card:#1f2026;--text:#ececef;--muted:#9a9aa3;--line:#2e2f36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+.date{color:var(--muted);font-size:14px}
+nav{display:flex;gap:6px;margin:14px 0}
+nav button,.btn{border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 14px;border-radius:10px;cursor:pointer;font:inherit}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.now{display:flex;gap:14px;align-items:center}
+.now .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.now .what{font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.mode{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mode label{color:var(--muted);margin-right:4px}
+.block{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:10px;border-left:5px solid var(--c);margin-bottom:6px;background:var(--card);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.block.current{box-shadow:0 0 0 2px var(--accent)}
+.block.past:not(.done){opacity:.6}
+.block.done .t{text-decoration:line-through;color:var(--muted)}
+.block .time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;min-width:92px}
+.block .t{flex:1}
+.block .tag{font-size:12px;color:var(--c);font-weight:600}
+.block input[type=checkbox]{width:22px;height:22px;accent-color:var(--ok)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.row input,.row select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.row input[type=time]{width:110px}.row input.title{flex:1;min-width:160px}
+textarea{width:100%;min-height:70px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat .n{font-size:26px;font-weight:700}
+.stat .l{color:var(--muted);font-size:13px}
+.week{display:flex;gap:6px;align-items:flex-end;height:120px;margin-top:10px}
+.week div{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+.week span{display:block;background:var(--ok);border-radius:6px 6px 0 0;margin-bottom:4px;min-height:2px}
+.muted{color:var(--muted);font-size:13px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Lịch trình hôm nay</h1><div class="date" id="date"></div></div>
+    <button class="btn" id="notifBtn">🔔 Bật nhắc giờ</button>
+  </header>
+  <nav>
+    <button data-v="today" class="on">Hôm nay</button>
+    <button data-v="edit">Sửa lịch</button>
+    <button data-v="stats">Thống kê</button>
+  </nav>
+
+  <section id="v-today">
+    <div class="card now">
+      <div class="big" id="clock">--:--</div>
+      <div style="flex:1">
+        <div class="muted">Đang là giờ</div>
+        <div class="what" id="nowWhat">—</div>
+        <div class="muted" id="nextWhat"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="mode">
+        <label>Hôm nay:</label>
+        <button class="btn" data-mode="work">💼 Có việc khách</button>
+        <button class="btn" data-mode="free">📚 Không có việc</button>
+      </div>
+      <div class="muted" style="margin-top:6px" id="modeHint"></div>
+      <div style="margin-top:10px" class="muted">Hoàn thành <b id="pct">0%</b> các mục quan trọng</div>
+      <div class="bar"><i id="pctBar" style="width:0"></i></div>
+    </div>
+    <div id="list"></div>
+    <div class="card">
+      <div class="muted" style="margin-bottom:6px">Ghi chú cuối ngày (hôm nay học/làm được gì?)</div>
+      <textarea id="note" placeholder="VD: học xong bài color grading, 20 từ vựng mới…"></textarea>
+    </div>
+  </section>
+
+  <section id="v-edit" class="hidden">
+    <div class="card">
+      <div class="muted" style="margin-bottom:10px">Loại <b>“Linh hoạt”</b> sẽ tự đổi tên theo chế độ: có việc → làm việc khách, không việc → học edit.</div>
+      <div id="editList"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="addBlock">+ Thêm mục</button>
+        <button class="btn primary" id="saveSched">Lưu lịch</button>
+        <button class="btn" id="resetSched">Về lịch mẫu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-stats" class="hidden">
+    <div class="stats" id="statCards"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="muted">% hoàn thành 7 ngày qua</div>
+      <div class="week" id="week"></div>
+    </div>
+    <div class="card"><div class="muted" style="margin-bottom:6px">Ghi chú gần đây</div><div id="notes"></div></div>
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">Sao lưu / chuyển dữ liệu giữa điện thoại và máy tính (gửi file qua Zalo, cáp USB…)</div>
+      <div class="row">
+        <button class="btn" id="exportBtn">⬇ Xuất file sao lưu</button>
+        <label class="btn">⬆ Nhập file sao lưu<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const CATS={work:"Làm việc",learn:"Học edit",english:"Tiếng Anh",flex:"Linh hoạt",gym:"Gym",life:"Sinh hoạt",rest:"Nghỉ",free:"Tự do / game"};
+const COLOR={work:"--c-work",learn:"--c-learn",english:"--c-english",flex:"--c-learn",gym:"--c-gym",life:"--c-life",rest:"--c-rest",free:"--c-free"};
+// Mục "quan trọng" được tính vào % hoàn thành
+const IMPORTANT=["work","learn","english","flex","gym"];
+const DEFAULT=[
+ ["07:00","08:00","Dậy, mở máy, check tin nhắn & việc khách","life"],
+ ["08:00","08:30","Ăn sáng","life"],
+ ["08:30","11:30","Khung vàng buổi sáng","flex"],
+ ["11:30","12:00","Tiếng Anh: nghe / từ vựng","english"],
+ ["12:00","12:30","Ăn trưa","life"],
+ ["12:30","13:30","Chở bạn gái đi làm","life"],
+ ["13:30","14:30","Ngủ trưa","rest"],
+ ["14:30","15:30","Tự do / chơi game","free"],
+ ["15:30","16:00","Ăn nhẹ","life"],
+ ["16:00","17:00","Tự do / chơi game","free"],
+ ["17:00","18:30","Tập gym","gym"],
+ ["18:30","20:30","Tắm, rước bạn gái, ăn tối","life"],
+ ["20:30","21:15","Tiếng Anh: học có giáo trình","english"],
+ ["21:15","22:30","Buổi tối tập trung","flex"],
+ ["22:30","23:30","Chơi game (được phép!)","free"],
+ ["23:30","23:59","Chuẩn bị ngủ, viết ghi chú ngày","rest"]
+].map((b,i)=>({id:"d"+i,start:b[0],end:b[1],title:b[2],cat:b[3]}));
+
+const KEY="lichtrinh_v1";
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S)S={schedule:DEFAULT,days:{}};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const pad=n=>String(n).padStart(2,"0");
+const dkey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const toMin=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const today=()=>dkey(new Date());
+function day(k=today()){return S.days[k]||(S.days[k]={mode:"free",done:{},note:""})}
+function sorted(){return [...S.schedule].sort((a,b)=>toMin(a.start)-toMin(b.start))}
+function titleOf(b,mode){
+  if(b.cat!=="flex")return b.title;
+  return (mode==="work"?"💼 Làm việc khách":"📚 Học edit / làm video luyện tay")+" — "+b.title;
+}
+function effCat(b,mode){return b.cat==="flex"?(mode==="work"?"work":"learn"):b.cat}
+
+const $=id=>document.getElementById(id);
+
+function renderToday(){
+  const d=day(),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  $("date").textContent=now.toLocaleDateString("vi-VN",{weekday:"long",day:"numeric",month:"numeric",year:"numeric"});
+  $("clock").textContent=pad(now.getHours())+":"+pad(now.getMinutes());
+  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("primary",b.dataset.mode===d.mode));
+  $("modeHint").textContent=d.mode==="work"
+    ?"Các khung “Linh hoạt” dành cho việc khách. Vẫn giữ 2 khung tiếng Anh nhé."
+    :"Không có việc thì các khung “Linh hoạt” dùng để học edit — đừng để trôi sang game.";
+  const list=sorted();let cur=null,next=null,html="",imp=0,impDone=0;
+  list.forEach(b=>{
+    const s=toMin(b.start),e=toMin(b.end),c=effCat(b,d.mode);
+    const isCur=nm>=s&&nm<e,past=nm>=e,done=!!d.done[b.id];
+    if(isCur)cur=b; if(!next&&s>nm)next=b;
+    if(IMPORTANT.includes(b.cat)){imp++;if(done)impDone++}
+    html+=`<div class="block ${isCur?"current":""} ${past?"past":""} ${done?"done":""}" style="--c:var(${COLOR[c]})">
+      <input type="checkbox" data-id="${b.id}" ${done?"checked":""}>
+      <div class="time">${b.start} – ${b.end}</div>
+      <div class="t">${esc(titleOf(b,d.mode))}<div class="tag">${CATS[c]}</div></div></div>`;
+  });
+  $("list").innerHTML=html;
+  $("nowWhat").textContent=cur?titleOf(cur,d.mode):"Ngoài lịch";
+  $("nextWhat").textContent=next?`Tiếp theo ${next.start}: ${titleOf(next,d.mode)}`:"";
+  const p=imp?Math.round(impDone/imp*100):0;
+  $("pct").textContent=p+"%";$("pctBar").style.width=p+"%";
+  if(document.activeElement!==$("note"))$("note").value=d.note||"";
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+$("list").addEventListener("change",e=>{
+  const id=e.target.dataset.id;if(!id)return;
+  const d=day();if(e.target.checked)d.done[id]=true;else delete d.done[id];save();renderToday();
+});
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{day().mode=b.dataset.mode;save();renderToday()});
+$("note").addEventListener("input",e=>{day().note=e.target.value;save()});
+
+// ---- Sửa lịch
+let draft=[];
+function renderEdit(){
+  draft=sorted().map(b=>({...b}));drawEdit();
+}
+function drawEdit(){
+  $("editList").innerHTML=draft.map((b,i)=>`<div class="row" data-i="${i}">
+    <input type="time" value="${b.start}" data-f="start"><input type="time" value="${b.end}" data-f="end">
+    <input class="title" value="${esc(b.title)}" data-f="title">
+    <select data-f="cat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${k===b.cat?"selected":""}>${v}</option>`).join("")}</select>
+    <button class="btn" data-del="${i}">✕</button></div>`).join("");
+}
+$("editList").addEventListener("input",e=>{
+  const r=e.target.closest("[data-i]");if(!r||!e.target.dataset.f)return;
+  draft[r.dataset.i][e.target.dataset.f]=e.target.value;
+});
+$("editList").addEventListener("click",e=>{if(e.target.dataset.del!==undefined){draft.splice(+e.target.dataset.del,1);drawEdit()}});
+$("addBlock").onclick=()=>{draft.push({id:"u"+Date.now(),start:"09:00",end:"10:00",title:"Mục mới",cat:"learn"});drawEdit()};
+$("saveSched").onclick=()=>{
+  if(draft.some(b=>!b.start||!b.end||toMin(b.end)<=toMin(b.start))){alert("Giờ kết thúc phải sau giờ bắt đầu.");return}
+  S.schedule=draft.map(b=>({...b}));save();alert("Đã lưu lịch.");
+};
+$("resetSched").onclick=()=>{if(confirm("Đưa lịch về mẫu ban đầu?")){S.schedule=DEFAULT.map(b=>({...b}));save();renderEdit()}};
+
+// ---- Thống kê
+function renderStats(){
+  const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d)}
+  let mins={english:0,learn:0,work:0,gym:0},pcts=[];
+  const sch=sorted();
+  days.forEach(dt=>{
+    const d=S.days[dkey(dt)];let imp=0,done=0;
+    sch.forEach(b=>{
+      if(IMPORTANT.includes(b.cat)){imp++;if(d&&d.done[b.id])done++}
+      if(d&&d.done[b.id]){const c=effCat(b,d.mode);if(c in mins)mins[c]+=toMin(b.end)-toMin(b.start)}
+    });
+    pcts.push(d&&imp?Math.round(done/imp*100):0);
+  });
+  // chuỗi ngày đạt >= 70%
+  let streak=0;for(let i=0;i<365;i++){const dt=new Date();dt.setDate(dt.getDate()-i);const d=S.days[dkey(dt)];
+    if(!d){if(i===0)continue;break}
+    const imp=sch.filter(b=>IMPORTANT.includes(b.cat));const p=imp.length?imp.filter(b=>d.done[b.id]).length/imp.length:0;
+    if(p>=.7)streak++;else if(i!==0)break;}
+  const h=m=>(m/60).toFixed(1)+" giờ";
+  $("statCards").innerHTML=[
+    ["🔥 "+streak+" ngày","Chuỗi ngày đạt ≥70%"],[h(mins.english),"Tiếng Anh (7 ngày)"],
+    [h(mins.learn),"Học edit (7 ngày)"],[h(mins.work),"Làm việc khách (7 ngày)"],[h(mins.gym),"Gym (7 ngày)"]
+  ].map(([n,l])=>`<div class="card stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+  $("week").innerHTML=days.map((dt,i)=>`<div><span style="height:${pcts[i]}px"></span>${["CN","T2","T3","T4","T5","T6","T7"][dt.getDay()]}<br>${pcts[i]}%</div>`).join("");
+  const notes=Object.entries(S.days).filter(([k,d])=>d.note).sort().reverse().slice(0,7);
+  $("notes").innerHTML=notes.length?notes.map(([k,d])=>`<p><b>${k}</b>: ${esc(d.note)}</p>`).join(""):'<span class="muted">Chưa có ghi chú.</span>';
+}
+
+// ---- Điều hướng
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["today","edit","stats"].forEach(v=>$("v-"+v).classList.toggle("hidden",v!==b.dataset.v));
+  if(b.dataset.v==="today")renderToday();if(b.dataset.v==="edit")renderEdit();if(b.dataset.v==="stats")renderStats();
+});
+
+// ---- Nhắc giờ
+let lastNotified="";
+$("notifBtn").onclick=async()=>{
+  if(!("Notification" in window)){alert("Trình duyệt không hỗ trợ thông báo.");return}
+  const p=await Notification.requestPermission();
+  $("notifBtn").textContent=p==="granted"?"🔔 Đã bật nhắc":"🔕 Chưa cho phép";
+  beep();
+};
+function beep(){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.start();o.stop(a.currentTime+.6)}catch(e){}}
+function tick(){
+  const now=new Date(),hm=pad(now.getHours())+":"+pad(now.getMinutes()),d=day();
+  const b=sorted().find(x=>x.start===hm);
+  if(b&&lastNotified!==today()+hm){
+    lastNotified=today()+hm;
+    const msg=titleOf(b,d.mode);
+    notify("⏰ "+b.start+" – "+b.end,msg);
+    beep();
+  }
+  if(!$("v-today").classList.contains("hidden"))renderToday();
+}
+if("Notification" in window&&Notification.permission==="granted")$("notifBtn").textContent="🔔 Đã bật nhắc";
+// Điện thoại Android không cho "new Notification", phải gửi qua service worker
+function notify(title,body){
+  if(!("Notification" in window)||Notification.permission!=="granted")return;
+  const opt={body,icon:"icon-192.png",vibrate:[200,100,200],tag:"lichtrinh"};
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});
+  else try{new Notification(title,opt)}catch(e){}
+}
+
+// ---- Sao lưu / khôi phục
+$("exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="lich-trinh-saoluu-"+today()+".json";document.body.appendChild(a);a.click();a.remove();
+};
+$("importFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>{
+    const d=JSON.parse(t);
+    if(!d||!Array.isArray(d.schedule)||typeof d.days!=="object")throw 0;
+    if(!confirm("Thay toàn bộ dữ liệu trên máy này bằng file sao lưu?"))return;
+    S=d;save();renderStats();alert("Đã nhập dữ liệu.");
+  }).catch(()=>alert("File không đúng định dạng sao lưu."));
+  e.target.value="";
+};
+
+// ---- Chạy không cần mạng
+if("serviceWorker" in navigator&&location.protocol!=="file:")
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+
+renderToday();setInterval(tick,20000);
+</script>
+</body>
+</html>
