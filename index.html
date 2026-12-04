@@ -455,11 +455,16 @@ function renderSet(){
     <div class="row"><span class="grow">Nhắc trước khi bắt đầu mục</span>${sel("remindBefore",[[0,"Không"],[5,"5 phút"],[10,"10 phút"],[15,"15 phút"],[30,"30 phút"]])}</div>
     <div class="row"><span class="grow">Âm thanh khi nhắc</span><input type="checkbox" ${st.sound?"checked":""} onchange="setS('sound',this.checked)"></div>
     <div class="muted" style="margin-top:8px">Chỉ nhắc được khi app đang mở. Mốc quan trọng nên đặt thêm báo thức điện thoại.</div></div>
+  <div class="card"><h3>📴 Dùng không mạng</h3><div class="row"><span class="grow" id="offSt">Đang kiểm tra…</span></div></div>
   <div class="card"><h3>💾 Dữ liệu</h3><div class="muted" style="margin-bottom:8px">Chuyển dữ liệu giữa điện thoại và máy tính bằng file sao lưu (gửi qua Zalo, cáp USB…).</div>
     <div class="row"><button onclick="exportData()">⬇ Xuất file sao lưu</button><label class="btn">⬆ Nhập file<input type="file" accept=".json,application/json" hidden onchange="importData(this)"></label>
     <span class="grow"></span><button class="danger" onclick="resetAll()">Xoá hết, làm lại</button></div></div>`;
-  $("v-set").innerHTML=h;
+  $("v-set").innerHTML=h;checkOffline();
 }
+async function checkOffline(){const el=$("offSt");if(!el)return;
+  let ok=false;try{ok=!!(navigator.serviceWorker&&navigator.serviceWorker.controller&&await caches.match(new URL("index.html",location.href).href,{ignoreSearch:true}))}catch(e){}
+  el.innerHTML=ok?"✅ <b>Đã sẵn sàng</b>: tắt mạng vẫn mở được app.":"⏳ <b>Chưa sẵn sàng.</b> Bật mạng, mở app, đợi vài giây rồi tắt hẳn app và mở lại.";
+  if(!ok)setTimeout(checkOffline,3000)}
 function setS(k,v){S.settings[k]=v;save();applyTheme();renderSet()}
 function setCat(i,k,v){S.cats[i][k]=v;save()}
 function addCat(){S.cats.push({id:uid(),name:"Loại mới",emoji:"⭐",color:"#3aa0a0",important:false});save();renderSet()}
