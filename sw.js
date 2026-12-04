@@ -1,6 +1,6 @@
 // Lưu toàn bộ app vào máy để mở được khi không có mạng.
 // Khi sửa app, tăng số phiên bản này để máy tải bản mới.
-const CACHE = "lichtrinh-v1";
+const CACHE = "lichtrinh-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
