@@ -1,10 +1,16 @@
-// Lưu toàn bộ app vào máy để mở được khi không có mạng.
-// Khi sửa app, tăng số phiên bản này để máy tải bản mới.
-const CACHE = "lichtrinh-v2";
+// Lưu app vào máy để mở được khi không có mạng.
+// Có mạng: luôn lấy bản mới nhất từ máy chủ. Mất mạng: dùng bản đã lưu.
+const CACHE = "lichtrinh-v3";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.all(FILES.map(f =>
+        fetch(f, { cache: "reload" }).then(r => { if (r.ok) return c.put(f, r); })
+      )))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", e => {
@@ -14,16 +20,16 @@ self.addEventListener("activate", e => {
   );
 });
 
-// Ưu tiên bản đã lưu (chạy ngay cả khi mất mạng), có mạng thì cập nhật ngầm.
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => {
-      const net = fetch(e.request).then(res => {
-        if (res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()));
+    fetch(req, { cache: "no-store" })
+      .then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true })
+        .then(hit => hit || (req.mode === "navigate" ? caches.match("./index.html") : undefined)))
   );
 });
